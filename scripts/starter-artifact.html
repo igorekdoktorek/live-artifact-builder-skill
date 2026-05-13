@@ -1,0 +1,417 @@
+<!doctype html>
+<!--
+  STARTER LIVE ARTIFACT
+  Replace the marked sections with your own logic:
+    [CUSTOMIZE: tool name]    — set MCP_TOOL constant
+    [CUSTOMIZE: tool params]  — fill in your call's params
+    [CUSTOMIZE: render]       — adapt renderData() to your shape
+    [CUSTOMIZE: ai prompt]    — your askClaude prompt
+  Keep the rest as-is — it's the resilient front-end scaffolding.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live Artifact</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: transparent; color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px 18px 56px; }
+  h1 { font-size: 24px; font-weight: 800; margin: 0 0 4px; }
+  .sub { color: #64748b; font-size: 13px; margin: 0 0 18px; }
+  .banner { border-radius: 12px; padding: 14px 18px; margin-bottom: 14px; font-size: 14px; line-height: 1.5; }
+  .banner.err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+  .banner.warn { background: #fffbeb; border: 1px solid #fde68a; color: #78350f; }
+  .banner.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+  .banner .title { font-weight: 700; margin-bottom: 4px; }
+  .banner a { font-weight: 600; text-decoration: underline; color: inherit; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0 20px; }
+  .pill { font-size: 12px; color: #64748b; padding: 4px 10px; background: #f8fafc;
+    border-radius: 999px; border: 1px solid #e2e8f0; display: inline-flex; align-items: center; gap: 6px; }
+  .pill.loading { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+  .pill.cache { background: #f3e8ff; border-color: #e9d5ff; color: #6b21a8; }
+  .pill .spinner { width: 10px; height: 10px; border: 2px solid currentColor;
+    border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  button { background: #0f172a; color: #fff; border: 0; padding: 8px 14px;
+    font-size: 13px; font-weight: 600; border-radius: 8px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px; }
+  button:hover:not(:disabled) { background: #1e293b; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.ghost { background: #fff; color: #0f172a; border: 1px solid #e2e8f0; }
+  button.ghost:hover:not(:disabled) { background: #f8fafc; }
+  select { background: #fff; border: 1px solid #e2e8f0; padding: 7px 10px;
+    font-size: 13px; border-radius: 8px; min-width: 200px; }
+  section { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; }
+  section h2 { font-size: 15px; font-weight: 700; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: #64748b; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.06em; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
+  td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
+  .skel { height: 14px; background: linear-gradient(90deg,#f1f5f9 25%,#e2e8f0 50%,#f1f5f9 75%);
+    background-size: 200% 100%; animation: pulse 1.4s ease-in-out infinite; border-radius: 5px; margin: 6px 0; }
+  @keyframes pulse { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .empty { color: #94a3b8; font-style: italic; font-size: 13px; }
+  .err-inline { color: #b91c1c; font-size: 13px; background: #fef2f2;
+    border: 1px solid #fecaca; padding: 8px 12px; border-radius: 8px; }
+  details.debug { margin-top: 12px; font-size: 12px; color: #64748b; }
+  details.debug pre { background: #0f172a; color: #e2e8f0; padding: 10px;
+    border-radius: 8px; overflow: auto; max-height: 280px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>My Live Artifact</h1>
+  <p class="sub">Brief one-liner about what this artifact shows.</p>
+
+  <div id="statusBanner" style="display:none"></div>
+
+  <div class="row">
+    <button id="refreshBtn" class="ghost">Refresh</button>
+    <span class="pill loading" id="loadingPill" style="display:none"><span class="spinner"></span>Loading…</span>
+    <span class="pill cache" id="cachePill" style="display:none"></span>
+  </div>
+
+  <section>
+    <h2>Data</h2>
+    <div id="dataView"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section>
+    <h2>AI summary</h2>
+    <div class="row" style="margin-top:0">
+      <button id="genBtn">Generate</button>
+      <select id="historySel"><option value="">History (0)</option></select>
+    </div>
+    <div id="aiMeta" style="font-size:12px;color:#64748b;margin-bottom:10px"></div>
+    <div id="aiOut"><div class="empty">Click "Generate" to produce a summary based on the data above.</div></div>
+  </section>
+
+  <details class="debug">
+    <summary>Debug — raw response / errors</summary>
+    <pre id="debugOut">(no data yet)</pre>
+  </details>
+
+</div>
+
+<script>
+// =========================== CONFIG ===========================
+
+// [CUSTOMIZE: tool name] — fully-qualified MCP tool name
+const MCP_TOOL = 'mcp__YOUR-SERVER-UUID__YOUR-TOOL-NAME';
+const CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24h
+
+// =========================== HELPERS ===========================
+
+function esc(s) { return String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function fmtTime(iso) { try { return new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }); } catch(e) { return iso; } }
+
+// Aggressive unwrap of callMcpTool return — handles many wrapping shapes.
+function unwrap(res) {
+  let data = res;
+  for (let i = 0; i < 6; i++) {
+    if (data == null) return null;
+    if (typeof data === 'string') {
+      const t = data.trim();
+      if (t.startsWith('{') || t.startsWith('[')) {
+        try { data = JSON.parse(t); continue; } catch(e) { return data; }
+      }
+      return data;
+    }
+    if (Array.isArray(data)) return data;
+    if (typeof data === 'object') {
+      if (Array.isArray(data.content) && data.content.length) {
+        const c0 = data.content[0];
+        if (c0 && typeof c0.text === 'string') { data = c0.text; continue; }
+        if (c0 && typeof c0.json !== 'undefined') { data = c0.json; continue; }
+      }
+      if (data.isError !== undefined || data.error !== undefined || data.results !== undefined) return data;
+      if (data.result !== undefined) { data = data.result; continue; }
+      if (data.data !== undefined) { data = data.data; continue; }
+      return data;
+    }
+    return data;
+  }
+  return data;
+}
+
+function pick(row, names) {
+  if (!row || typeof row !== 'object') return undefined;
+  for (const n of names) { if (row[n] !== undefined && row[n] !== null) return row[n]; }
+  return undefined;
+}
+
+// Coerce askClaude return into a string.
+function asString(x) {
+  if (x == null) return '';
+  if (typeof x === 'string') return x;
+  if (Array.isArray(x)) return x.map(asString).join('\n');
+  if (typeof x === 'object') {
+    if (typeof x.text === 'string') return x.text;
+    if (typeof x.response === 'string') return x.response;
+    if (typeof x.output === 'string') return x.output;
+    if (typeof x.content === 'string') return x.content;
+    if (Array.isArray(x.content)) {
+      const parts = x.content.map(c => typeof c === 'string' ? c : (c && (c.text || c.content)) || '').filter(Boolean);
+      if (parts.length) return parts.join('\n');
+    }
+    if (Array.isArray(x.messages)) return x.messages.map(m => asString(m && (m.content || m.text))).join('\n');
+    try { return JSON.stringify(x); } catch(e) { return String(x); }
+  }
+  return String(x);
+}
+
+async function askClaudeText(prompt, data) {
+  if (!window.cowork || typeof window.cowork.askClaude !== 'function') throw new Error('askClaude unavailable');
+  const raw = await window.cowork.askClaude(prompt, Array.isArray(data) ? data : [data]);
+  return asString(raw).trim();
+}
+
+// =========================== ERROR CLASSIFICATION ===========================
+
+function classifyError(err, rawData) {
+  const msg = String((err && err.message) || err || '');
+  const combined = (msg + ' ' + JSON.stringify(rawData || '')).toLowerCase();
+  if (combined.includes('insufficient tasks') || combined.includes('402') || combined.includes('payment required'))
+    return { kind: 'quota', message: 'Connector account is out of monthly tasks/quota.' };
+  if (combined.includes('401') || combined.includes('unauthorized') || combined.includes('needs_auth'))
+    return { kind: 'auth', message: 'Connector needs re-authorization.' };
+  if (combined.includes('rate limit') || combined.includes('429'))
+    return { kind: 'rate', message: 'Rate limited — too many requests.' };
+  if (combined.includes('network') || combined.includes('fetch') || combined.includes('timeout'))
+    return { kind: 'network', message: 'Network problem reaching the connector.' };
+  if (msg) return { kind: 'unknown', message: msg };
+  return { kind: 'empty', message: 'Empty response from the connector.' };
+}
+
+function showStatusBanner(kind, html) {
+  const el = document.getElementById('statusBanner');
+  if (!kind) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.className = 'banner ' + (kind === 'ok' ? 'ok' : kind === 'warn' ? 'warn' : 'err');
+  el.innerHTML = html;
+  el.style.display = 'block';
+}
+
+function renderError(err) {
+  const cls = classifyError(err, err && err.envelope);
+  if (cls.kind === 'quota') {
+    showStatusBanner('err', `<div class="title">Out of quota</div>
+      <div>${cls.message} Each tool call uses one task from your connector's monthly limit.</div>
+      <div style="margin-top:6px"><a href="https://mcp.zapier.com" target="_blank">Check usage</a> or wait for the billing cycle reset.</div>`);
+  } else if (cls.kind === 'auth') {
+    showStatusBanner('err', `<div class="title">Reauthorization needed</div>
+      <div>${cls.message} <a href="https://mcp.zapier.com" target="_blank">Open dashboard</a> and refresh the connection.</div>`);
+  } else if (cls.kind === 'rate') {
+    showStatusBanner('warn', `<div class="title">Rate limited</div><div>${cls.message} Wait ~60s and refresh.</div>`);
+  } else if (cls.kind === 'network') {
+    showStatusBanner('warn', `<div class="title">Network problem</div><div>${cls.message}</div>`);
+  } else {
+    showStatusBanner('err', `<div class="title">Error</div><div>${esc(cls.message)}</div>
+      <div style="margin-top:6px;font-size:12px">Expand "Debug" below to see the raw response.</div>`);
+  }
+}
+
+// =========================== DEBUG ===========================
+
+let lastDebug = {};
+function setDebug(label, payload) {
+  lastDebug[label] = payload;
+  const el = document.getElementById('debugOut');
+  if (el) el.textContent = JSON.stringify(lastDebug, (k,v) => v instanceof Error ? { message: v.message, stack: v.stack } : v, 2);
+}
+
+// =========================== CACHE ===========================
+
+function cacheKey(params) { return 'artifact_cache_' + JSON.stringify(params); }
+function getCached(params, allowStale = false) {
+  try {
+    const raw = localStorage.getItem(cacheKey(params));
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (!allowStale && Date.now() - new Date(obj.savedAt).getTime() > CACHE_TTL_MS) return null;
+    return obj;
+  } catch(e) { return null; }
+}
+function setCached(params, data) {
+  try { localStorage.setItem(cacheKey(params), JSON.stringify({ ...data, savedAt: new Date().toISOString() })); } catch(e) {}
+}
+
+// =========================== HISTORY (for AI section) ===========================
+
+function getHistory(key) { try { return JSON.parse(localStorage.getItem('ai_hist_'+key) || '[]'); } catch(e) { return []; } }
+function saveHistory(key, entry) {
+  const arr = getHistory(key); arr.unshift(entry);
+  while (arr.length > 10) arr.pop();
+  localStorage.setItem('ai_hist_'+key, JSON.stringify(arr));
+}
+function rebuildHistorySelect(selId, key) {
+  const sel = document.getElementById(selId);
+  const arr = getHistory(key);
+  sel.innerHTML = '';
+  if (!arr.length) { sel.innerHTML = '<option value="">History (0)</option>'; sel.disabled = true; return; }
+  sel.disabled = false;
+  arr.forEach((e, i) => {
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = `${i===0?'Latest · ':''}${fmtTime(e.ts)}`;
+    sel.appendChild(opt);
+  });
+}
+
+// =========================== TOOL CALL ===========================
+
+async function callTool(params) {
+  let raw;
+  try {
+    // [CUSTOMIZE: tool params] — pass your args here
+    raw = await window.cowork.callMcpTool(MCP_TOOL, params);
+  } catch (e) {
+    setDebug('thrown', { message: String(e && e.message || e), stack: e && e.stack });
+    throw e;
+  }
+  const data = unwrap(raw);
+  setDebug('response', {
+    keys: data && typeof data === 'object' ? Object.keys(data) : null,
+    isError: data && data.isError,
+    error: data && (data.error || data.errorDetails),
+    sample: data && data.results && data.results[0]
+  });
+  if (data && (data.isError === true || data.error)) {
+    const err = new Error(typeof data.error === 'string' ? data.error : JSON.stringify(data.error));
+    err.envelope = data;
+    throw err;
+  }
+  return data;
+}
+
+// =========================== LOADING UI ===========================
+
+function showLoading() {
+  document.getElementById('refreshBtn').disabled = true;
+  document.getElementById('loadingPill').style.display = 'inline-flex';
+  document.getElementById('cachePill').style.display = 'none';
+  document.getElementById('dataView').innerHTML = '<div class="skel" style="width:90%"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:85%"></div>';
+}
+function hideLoading() {
+  document.getElementById('refreshBtn').disabled = false;
+  document.getElementById('loadingPill').style.display = 'none';
+}
+
+// =========================== MAIN LOAD ===========================
+
+let currentData = null;
+
+async function loadData(forceRefresh = false) {
+  // [CUSTOMIZE: tool params] — change this to whatever your call needs
+  const params = { /* your params */ };
+
+  if (!forceRefresh) {
+    const cached = getCached(params);
+    if (cached) {
+      currentData = cached;
+      renderData(cached);
+      const ageMin = Math.round((Date.now() - new Date(cached.savedAt).getTime()) / 60000);
+      const cp = document.getElementById('cachePill');
+      cp.textContent = `Cache: ${ageMin < 60 ? ageMin+' min ago' : Math.round(ageMin/60)+' h ago'}`;
+      cp.style.display = 'inline-flex';
+      showStatusBanner(null);
+      return;
+    }
+  }
+
+  showLoading();
+  showStatusBanner(null);
+
+  try {
+    const data = await callTool(params);
+    hideLoading();
+    currentData = data;
+    setCached(params, data);
+    renderData(data);
+    showStatusBanner('ok', `<div class="title">Data refreshed</div>`);
+    setTimeout(() => { const b = document.getElementById('statusBanner'); if (b && b.classList.contains('ok')) showStatusBanner(null); }, 5000);
+  } catch (e) {
+    hideLoading();
+    renderError(e);
+    // Fall back to stale cache if available
+    const stale = getCached(params, true);
+    if (stale) {
+      currentData = stale;
+      renderData(stale);
+      const cp = document.getElementById('cachePill');
+      cp.textContent = `Showing stale cache from ${fmtTime(stale.savedAt)}`;
+      cp.style.display = 'inline-flex';
+    } else {
+      document.getElementById('dataView').innerHTML = '<div class="err-inline">No data available.</div>';
+    }
+  }
+}
+
+// =========================== RENDER ===========================
+
+// [CUSTOMIZE: render] — adapt to your data shape
+function renderData(data) {
+  const results = data.results || [];
+  if (!results.length) {
+    document.getElementById('dataView').innerHTML = '<div class="empty">No rows in response.</div>';
+    return;
+  }
+  let html = '<table><thead><tr><th>Field A</th><th>Field B</th></tr></thead><tbody>';
+  results.forEach(r => {
+    html += `<tr><td>${esc(r.fieldA)}</td><td>${esc(r.fieldB)}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('dataView').innerHTML = html;
+}
+
+// =========================== AI SECTION ===========================
+
+async function generateSummary() {
+  if (!currentData) { alert('Wait for data to load first.'); return; }
+  const btn = document.getElementById('genBtn');
+  btn.disabled = true; const orig = btn.textContent; btn.innerHTML = '<span class="spinner"></span>Generating…';
+  document.getElementById('aiOut').innerHTML = '<div class="skel" style="width:90%"></div><div class="skel" style="width:75%"></div>';
+  try {
+    // [CUSTOMIZE: ai prompt] — embed the active filter context explicitly
+    const prompt = `Summarize the following data in 3-4 sentences. Be specific to this dataset, not generic.`;
+    const out = await askClaudeText(prompt, currentData);
+    const html = `<p>${esc(out).replace(/\n/g, '</p><p>')}</p>`;
+    const entry = { ts: new Date().toISOString(), html };
+    saveHistory('summary', entry);
+    rebuildHistorySelect('historySel', 'summary');
+    document.getElementById('aiOut').innerHTML = entry.html;
+    document.getElementById('aiMeta').textContent = `Generated: ${fmtTime(entry.ts)}`;
+  } catch (e) {
+    document.getElementById('aiOut').innerHTML = '<div class="err-inline">Error: '+esc(e.message||String(e))+'</div>';
+  } finally {
+    btn.disabled = false; btn.textContent = orig;
+  }
+}
+
+// =========================== WIRING + BOOT ===========================
+
+document.getElementById('refreshBtn').addEventListener('click', () => loadData(true));
+document.getElementById('genBtn').addEventListener('click', generateSummary);
+document.getElementById('historySel').addEventListener('change', (e) => {
+  const idx = parseInt(e.target.value, 10); const arr = getHistory('summary');
+  if (!isNaN(idx) && arr[idx]) {
+    document.getElementById('aiOut').innerHTML = arr[idx].html;
+    document.getElementById('aiMeta').textContent = `Generated: ${fmtTime(arr[idx].ts)}`;
+  }
+});
+
+rebuildHistorySelect('historySel', 'summary');
+const last = getHistory('summary')[0];
+if (last) {
+  document.getElementById('aiOut').innerHTML = last.html;
+  document.getElementById('aiMeta').textContent = `Generated: ${fmtTime(last.ts)}`;
+}
+
+loadData(false);
+</script>
+
+</body>
+</html>
